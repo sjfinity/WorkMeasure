@@ -7,6 +7,7 @@ import { calculate, dimensions, itemTotal, ledgerTotals, measure, money, newChar
 import { ItemEditor } from './components/item-editor.tsx'
 import { PhotoThumb } from './components/photo.tsx'
 import { AddNameDialog, BackupPanel, BillDialog, PaymentDialog, ProjectDialog, RateDialog, RenameDialog } from './components/workspace-dialogs.tsx'
+import { DrivePanel } from './components/drive-panel.tsx'
 import { Button } from './components/ui/button.tsx'
 import { Dialog } from './components/ui/dialog.tsx'
 import { Input, Select } from './components/ui/field.tsx'
@@ -324,6 +325,7 @@ export function App() {
                 onClick={() => setModal({kind: 'rename', entity: 'room', record: room})}><Pencil size={16} /></Button>
             </li>)}</ul>
           </section>}
+          <DrivePanel online={online} notify={notify} />
           <BackupPanel notify={notify} />
           <section className="panel settings-panel">
             <span className="entry-thumb"><BookOpen size={22} /></span>
