@@ -1,9 +1,10 @@
-import { Archive, ArrowDownToLine, BookOpen, Check, ChevronRight, CircleCheck, ClipboardList, CreditCard, FolderOpen, Pencil, Plus, Ruler, Search, Settings, Tag, Trash2, Wifi, WifiOff } from 'lucide-react'
+import { Archive, ArrowDownToLine, BookOpen, Check, ChevronRight, CircleCheck, ClipboardList, Cloud, CloudOff, CreditCard, FolderOpen, LogIn, Pencil, Plus, Ruler, Search, Settings, Tag, Trash2, Wifi, WifiOff } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Component, useEffect, useState, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { db } from './db.ts'
 import { message } from './files.ts'
 import { calculate, dimensions, itemTotal, ledgerTotals, measure, money, newCharge, newId, shapeUnits, today, unitLabels, type Item, type Payment, type Photo, type Project, type Rate, type Records } from './model.ts'
+import { useDriveSync } from './use-drive-sync.ts'
 import { ItemEditor } from './components/item-editor.tsx'
 import { PhotoThumb } from './components/photo.tsx'
 import { AddNameDialog, BackupPanel, BillDialog, PaymentDialog, ProjectDialog, RateDialog, RenameDialog } from './components/workspace-dialogs.tsx'
@@ -138,6 +139,8 @@ export function App() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [last, setLast] = useState<{rateId: string; roomId: string}>()
+  const notify = useCallback((text: string) => setStatus(text), [])
+  const drive = useDriveSync(records, online, notify)
 
   useEffect(() => {
     try { localStorage.setItem('workmeasure-visit', JSON.stringify(visit)) } catch { /* Optional preference. */ }
@@ -185,7 +188,6 @@ export function App() {
     photos.set(photo.itemId, group)
   }
   const close = () => setModal(undefined)
-  const notify = (text: string) => setStatus(text)
   const common = {close, notify}
   const scope = project && contractor ? {projectId: project.id, contractorId: contractor.id} : undefined
   const changeTab = (tab: Tab) => {setTab(tab); window.scrollTo(0, 0)}
@@ -219,7 +221,18 @@ export function App() {
         <nav className="desktop-nav" aria-label="Workspace">{tabs.map(({id, label, icon: Icon}) =>
           <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'nav-active' : ''}
             onClick={() => changeTab(id)}><Icon size={17} />{label}</button>)}</nav>
-        <span className="storage-status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{offlineReady ? 'Offline ready' : 'On-device storage'}</span></span>
+        {drive.session ? (
+          <button type="button" className="storage-status" onClick={() => changeTab('settings')}>
+            {online ? <Cloud size={16} /> : <CloudOff size={16} />}
+            <span>{drive.syncState === 'syncing' ? 'Syncing…' : drive.syncState === 'pending' ? 'Pending sync' : drive.syncState === 'error' ? 'Sync error' : 'Drive synced'}</span>
+          </button>
+        ) : drive.clientId && online ? (
+          <Button size="small" variant="secondary" disabled={!!drive.busy} onClick={() => void drive.signIn()}>
+            <LogIn size={15} /> {drive.busy || 'Sign in with Google'}
+          </Button>
+        ) : (
+          <span className="storage-status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{offlineReady ? 'Offline ready' : 'On-device storage'}</span></span>
+        )}
       </div>
     </header>
     <main className="main-shell" id="main">
@@ -325,7 +338,7 @@ export function App() {
                 onClick={() => setModal({kind: 'rename', entity: 'room', record: room})}><Pencil size={16} /></Button>
             </li>)}</ul>
           </section>}
-          <DrivePanel online={online} notify={notify} />
+          <DrivePanel online={online} drive={drive} notify={notify} />
           <BackupPanel notify={notify} />
           <section className="panel settings-panel">
             <span className="entry-thumb"><BookOpen size={22} /></span>
@@ -398,6 +411,6 @@ export function App() {
           } catch (error) { setDeleteError(message(error)) } finally { setDeleteBusy(false) }
         }}>Delete</Button></footer>
     </Dialog>}
-    <footer className="app-footer"><Archive size={15} /> Work and photos stay on this device.</footer>
+    <footer className="app-footer"><Archive size={15} /> {drive.session ? `Auto-saving to Google Drive (${drive.session.user.email}).` : 'Work and photos stay on this device until you sign in with Google.'}</footer>
   </>
 }
